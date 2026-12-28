@@ -3,7 +3,7 @@
 Staff app for a louver, marble sheet and gypsum godown. Search a design by its order photo and see the boxes available in each rack.
 
 - Vite and plain JavaScript, Supabase, Render static site
-- Database: run `sql/setup.sql` once in the Supabase SQL Editor. All names start with `dd_`.
+- Database: run `sql/setup.sql`, then `sql/billing.sql`, once in the Supabase SQL Editor. All names start with `dd_`.
 - Environment: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (see `.env.example`)
 - `npm install`, `npm run dev`, `npm run build`
 

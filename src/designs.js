@@ -22,12 +22,12 @@ export function cards() {
 function form(d) {
   dialog(`<form data-f="design" data-id="${d?.id || ''}"><h1>${d ? 'Edit design' : 'Add design'}</h1>
    ${d ? `<div class="shots">${(S.shots.get(d.id) || []).map(p => `<div><img src="${photoUrl(p.path, true)}" alt=""><button type="button" data-a="delshot" data-id="${p.id}">Remove</button></div>`).join('')}</div>` : ''}
-   <div class="form"><label>${d ? 'Add more photos' : 'Photos'}<input type="file" id="nfile" accept="image/*" multiple ${d ? '' : 'required'}></label><label>Code<input id="ncode" required maxlength="30" value="${esc(d?.code)}"></label><label>Name<input id="nname" required maxlength="60" value="${esc(d?.name)}"></label><label>Category<input id="ncat" list="cats" required maxlength="30" value="${esc(d?.category || 'Louver')}"></label>${catList()}<label>Size<input id="nsize" maxlength="60" value="${esc(d?.size)}"></label><label>Pieces per box<input id="npcs" type="number" min="1" value="${d?.pcs || 10}" required></label>
+   <div class="form"><label>${d ? 'Add more photos' : 'Photos'}<input type="file" id="nfile" accept="image/*" multiple ${d ? '' : 'required'}></label><label>Code<input id="ncode" required maxlength="30" value="${esc(d?.code)}"></label><label>Name<input id="nname" required maxlength="60" value="${esc(d?.name)}"></label><label>Category<input id="ncat" list="cats" required maxlength="30" value="${esc(d?.category || 'Louver')}"></label>${catList()}<label>Size<input id="nsize" maxlength="60" value="${esc(d?.size)}"></label><label>Pieces per box<input id="npcs" type="number" min="1" value="${d?.pcs || 10}" required></label><label>Rate per box ₹<input id="nrate" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(d?.rate ?? '')}"></label><label>HSN code<input id="nhsn" maxlength="12" value="${esc(d?.hsn)}"></label>
    ${d ? '' : `<label>Opening boxes<input id="nbox" type="number" min="0" value="0" required></label><label>Rack<select id="nrack">${opts(racks())}</select></label>`}</div>
    <p class="mute">Two or three clear photos, straight on and in good light, give better matching.</p><p id="ferr" class="bad"></p><div class="row"><button class="go">Save design</button><button type="button" data-a="close">Cancel</button>${d ? `<button type="button" class="link bad" data-a="deldesign" data-id="${d.id}">Delete design</button>` : ''}</div></form>`, d ? 'Edit design' : 'Add design')
 }
 
-// rows copied from Excel: code, name, category, size, pieces per box, rack, boxes
+// rows copied from Excel: code, name, category, size, pieces per box, rack, boxes, rate, hsn
 function rowsOf(text) {
   return text.split(/\r?\n/).filter(l => l.trim()).map(l => (l.includes('\t') ? l.split('\t') : l.split(',')).map(c => c.trim())).filter((r, i) => !(i === 0 && /code/i.test(r[0])))
 }
@@ -35,13 +35,14 @@ const flat = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '')
 function makePlan() {
   const list = new Map(), bad = [], ok2 = new Set(racks()), have = new Map(S.designs.map(d => [flat(d.code), d]))
   rowsOf($('btext').value).forEach((r, i) => {
-    const [code, name, category, size, pcs, rack, n] = r, no = i + 1
+    const [code, name, category, size, pcs, rack, n, rate, hsn] = r, no = i + 1
     if (!code || !flat(code)) return bad.push(`Row ${no}: no code`)
     if (list.has(flat(code)) && !rack) return bad.push(`Row ${no}: ${code} is repeated`)
     if (pcs && !/^[1-9]\d*$/.test(pcs)) return bad.push(`Row ${no}: pieces per box "${pcs}" is not a whole number`)
     if (n && !/^\d+$/.test(n)) return bad.push(`Row ${no}: boxes "${n}" is not a whole number`)
+    if (rate && !/^\d+(\.\d{1,2})?$/.test(rate)) return bad.push(`Row ${no}: rate "${rate}" is not a number`)
     if (+n && !ok2.has((rack || '').toUpperCase())) return bad.push(`Row ${no}: rack "${rack || ''}" does not exist`)
-    const x = list.get(flat(code)) || { code: code.toUpperCase(), name: name || code, category: category || 'Louver', size: size || '', pcs: +pcs || 1, stock: [], files: [], old: have.get(flat(code)) }
+    const x = list.get(flat(code)) || { code: code.toUpperCase(), name: name || code, category: category || 'Louver', size: size || '', pcs: +pcs || 1, rate: rate ? +rate : null, hsn: hsn || '', stock: [], files: [], old: have.get(flat(code)) }
     if (+n) x.stock.push([rack.toUpperCase(), +n]); list.set(flat(code), x)
   })
   const lost = [], known = new Set([...list.keys(), ...have.keys()])
@@ -61,7 +62,7 @@ function makePlan() {
   $('bgo').disabled = !plan.length || bad.length > 0
 }
 export const createDesign = async (x, photos) => {
-  const d = ok(await db.from('dd_designs').insert({ code: x.code, name: x.name, category: x.category, size: x.size, pcs: x.pcs, sample: !!x.sample }).select().single())
+  const d = ok(await db.from('dd_designs').insert({ code: x.code, name: x.name, category: x.category, size: x.size, pcs: x.pcs, rate: x.rate ?? null, hsn: x.hsn || '', sample: !!x.sample }).select().single())
   for (const c of photos) await addPhoto(d.id, c)
   for (const [r, n] of x.stock) ok(await db.rpc('dd_entry', { p_kind: 'In', p_design: d.id, p_rack: r, p_to: null, p_boxes: n, p_note: 'Opening stock' }))
 }
@@ -69,13 +70,13 @@ export const acts = {
   new: () => form(null),
   edit: b => form(S.byId.get(b.dataset.id)),
   cat: b => { flt.c = b.dataset.c; drawDesigns() },
-  bulk: () => { plan = null; dialog(`<form data-f="bulk"><h1>Add many designs</h1><label>Photos, each named by its code (LV-204.jpg, LV-204-2.jpg)<input type="file" id="bfiles" accept="image/*" multiple></label><label>Rows copied from Excel<textarea id="btext" placeholder="Code, Name, Category, Size, Pieces per box, Rack, Boxes" spellcheck="false"></textarea></label><p class="mute">Keep the columns in this order: code, name, category, size, pieces per box, rack, boxes. If a design is in two racks, use two rows.</p><div id="bsum"></div><p id="ferr" class="bad"></p><div class="row"><button class="go" id="bgo" disabled>Add to catalogue</button><button type="button" data-a="close">Cancel</button></div></form>`, 'Add many designs'); $('bfiles').onchange = $('btext').oninput = makePlan },
+  bulk: () => { plan = null; dialog(`<form data-f="bulk"><h1>Add many designs</h1><label>Photos, each named by its code (LV-204.jpg, LV-204-2.jpg)<input type="file" id="bfiles" accept="image/*" multiple></label><label>Rows copied from Excel<textarea id="btext" placeholder="Code, Name, Category, Size, Pieces per box, Rack, Boxes, Rate, HSN" spellcheck="false"></textarea></label><p class="mute">Keep the columns in this order: code, name, category, size, pieces per box, rack, boxes, rate per box, HSN. Rate and HSN can be left out. If a design is in two racks, use two rows.</p><div id="bsum"></div><p id="ferr" class="bad"></p><div class="row"><button class="go" id="bgo" disabled>Add to catalogue</button><button type="button" data-a="close">Cancel</button></div></form>`, 'Add many designs'); $('bfiles').onchange = $('btext').oninput = makePlan },
   delshot: async b => { const p = S.photos.find(p => p.id === b.dataset.id); ok(await db.from('dd_photos').delete().eq('id', p.id)); await removeFiles([p.path]); await loadAll(); form(S.byId.get(p.design_id)) },
   deldesign: b => { const d = S.byId.get(b.dataset.id), paths = (S.shots.get(d.id) || []).map(p => p.path); ask('Delete ' + d.code + '?', 'The design, its photos and its stock will be removed. This cannot be undone.', 'Delete design', async () => { await rpc('dd_delete_design', { p_design: d.id }); await removeFiles(paths); await loadAll(); location.hash = 'designs'; toast(d.code + ' deleted') }) }
 }
 export const forms = {
   design: async f => {
-    const v = i => $(i).value.trim(), id = f.dataset.id, x = { code: v('ncode').toUpperCase(), name: v('nname'), category: v('ncat'), size: v('nsize'), pcs: +v('npcs') }
+    const v = i => $(i).value.trim(), id = f.dataset.id, x = { code: v('ncode').toUpperCase(), name: v('nname'), category: v('ncat'), size: v('nsize'), pcs: +v('npcs'), rate: v('nrate') === '' ? null : +v('nrate'), hsn: v('nhsn') }
     const photos = []; for (const p of $('nfile').files) photos.push(await openPhoto(p))
     if (id) { ok(await db.from('dd_designs').update(x).eq('id', id)); for (const c of photos) await addPhoto(id, c) }
     else await createDesign({ ...x, stock: +v('nbox') ? [[v('nrack'), +v('nbox')]] : [] }, photos)

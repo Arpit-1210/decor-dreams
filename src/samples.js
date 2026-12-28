@@ -29,6 +29,6 @@ export function samples() {
     paint(photo, photo.getContext('2d', { willReadFrequently: true }), rng(i * 91 + 7))
     const stock = i === 6 ? [] : [[R[i % R.length], 18 + (i * 13) % 37]]
     if (i % 2 === 0 && stock.length && R.length > 1) stock.push([R[(i + 5) % R.length] === stock[0][0] ? R[(i + 1) % R.length] : R[(i + 5) % R.length], 6 + (i * 7) % 20])
-    return { code, name, category, size, pcs, photo, stock, sample: true }
+    return { code, name, category, size, pcs, rate: [1450, 1600, 1500, 1750, 1550, 1650, 2400, 2650, 2200, 2550, 620, 980][i], photo, stock, sample: true }
   })
 }

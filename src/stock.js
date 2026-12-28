@@ -1,4 +1,5 @@
 import { $, esc, sum, boxes, when, opts, toast, ask } from './util.js'
+import { tabs } from './bills.js'
 import { S, rpc, cover, racks, racksOf, stockOf, held } from './store.js'
 
 let mode = 'In', pick = null
@@ -9,9 +10,9 @@ export function drawGodown() {
   }).join('')}</div>`).join('')}<p class="mute">Counts include boxes held for orders.</p>`
 }
 export function drawOrders() {
-  const one = o => `<div class="ord ${o.status === 'Reserved' ? '' : 'done'}"><img class="ph" src="${cover(o.design_id)}" alt=""><div><h3>${boxes(o.boxes)}, ${esc(o.name)}</h3><p>${esc(o.customer)}</p><p class="mute">Order ${o.no}, ${esc(o.code)}, ${when(o.created_at)}</p><div class="row" style="margin-top:6px;gap:5px">${o.status === 'Reserved' ? o.picks.map(p => `<span class="pill">${esc(p[0])}: ${p[1]}</span>`).join('') : `<span class="mute">${o.status} ${when(o.closed_at)}</span>`}</div></div>${o.status === 'Reserved' ? `<div class="row"><button class="go" data-a="finish" data-id="${o.id}" data-s="Dispatched">Dispatch</button><button data-a="finish" data-id="${o.id}" data-s="Cancelled">Cancel</button></div>` : ''}</div>`
+  const one = o => `<div class="ord ${o.status === 'Reserved' ? '' : 'done'}"><img class="ph" src="${cover(o.design_id)}" alt=""><div><h3>${boxes(o.boxes)}, ${esc(o.name)}</h3><p>${esc(o.customer)}</p><p class="mute">Order ${o.no}, ${esc(o.code)}, ${when(o.created_at)}</p><div class="row" style="margin-top:6px;gap:5px">${o.status === 'Reserved' ? o.picks.map(p => `<span class="pill">${esc(p[0])}: ${p[1]}</span>`).join('') : `<span class="mute">${o.status} ${when(o.closed_at)}</span>`}</div></div>${o.status === 'Reserved' ? `<div class="row"><button class="go" data-a="orderbill" data-id="${o.id}">Make bill</button><button data-a="finish" data-id="${o.id}" data-s="Dispatched">Dispatch only</button><button data-a="finish" data-id="${o.id}" data-s="Cancelled">Cancel</button></div>` : ''}</div>`
   const a = S.orders.filter(o => o.status === 'Reserved'), b = S.orders.filter(o => o.status !== 'Reserved')
-  $('v').innerHTML = `<div class="top"><h1>Orders</h1></div><h2>To dispatch</h2>${a.map(one).join('') || '<p class="mute" style="padding:14px 0">Nothing waiting. Reserve boxes from Find.</p>'}${b.length ? `<h2 style="margin-top:32px">Closed</h2>${b.map(one).join('')}` : ''}`
+  $('v').innerHTML = `<div class="top"><h1>Bills</h1></div>${tabs('orders')}<h2>To dispatch</h2>${a.map(one).join('') || '<p class="mute" style="padding:14px 0">Nothing waiting. Reserve boxes from Find.</p>'}${b.length ? `<h2 style="margin-top:32px">Closed</h2>${b.map(one).join('')}` : ''}`
 }
 export function drawEntry() {
   const R = racks()
