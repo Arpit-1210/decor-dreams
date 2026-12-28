@@ -274,6 +274,7 @@ create policy dd_files_del on storage.objects for delete to authenticated using 
 
 insert into dd_sections values ('A','Section A',4),('B','Section B',4),('C','Section C',4) on conflict do nothing;
 
--- first owner: the existing demo login
+-- first logins: create them in Authentication > Users, then run this part
 insert into dd_users(user_id, email, role)
-select id, email, 'owner' from auth.users where email = 'owner@gfpl.com' on conflict (user_id) do nothing;
+select id, email, case email when 'owner@dd.com' then 'owner' else 'staff' end from auth.users where email in ('owner@dd.com', 'manager@dd.com')
+on conflict (user_id) do nothing;
